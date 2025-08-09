@@ -1264,21 +1264,6 @@ while running:
             if player_tp_x == 3035 and player_tp_y == -1710:
                 fade_to_music("ruins", 1000)
 
-    # Handle action choice
-    if choosing_action:
-        screen.fill(BLACK)
-        draw_text("Choose Action:", 36, WHITE, SCREEN_WIDTH // 2 - 140, SCREEN_HEIGHT // 2 - 100)
-        draw_text("1. Fight", 36, RED, SCREEN_WIDTH // 2 - 90, SCREEN_HEIGHT // 2 - 50)
-        draw_text("2. Mercy", 36, BLUE, SCREEN_WIDTH // 2 - 90, SCREEN_HEIGHT // 2)
-
-        if keys[pygame.K_1]:
-            choosing_action = False
-            battle_with_flowey = True
-        elif keys[pygame.K_2]:
-            choosing_action = False
-            standard = True
-            mercy += 1
-
     # Save the game action
     if save:
         if not saved:
@@ -1895,7 +1880,7 @@ while running:
                     menu = True
                 else:
                     dummy = False
-                    evaluate = False
+                    dummy_mercy = False
                     standard = True
                     mercy += 1
                     fade_to_music("ruins", 1000)
