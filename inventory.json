@@ -1,0 +1,42 @@
+{
+  "inventory": [
+    {
+      "name": "Монстроконфета",
+      "type": "food",
+      "value": 10,
+      "quantity": 1
+    },
+    {
+      "name": "Монстроконфета",
+      "type": "food",
+      "value": 10,
+      "quantity": 1
+    },
+    {
+      "name": "Монстроконфета",
+      "type": "food",
+      "value": 10,
+      "quantity": 1
+    },
+    {
+      "name": "Монстроконфета",
+      "type": "food",
+      "value": 10,
+      "quantity": 1
+    },
+    {
+      "name": "Выцветшая Лента",
+      "type": "armor",
+      "value": 3,
+      "quantity": 1
+    },
+    {
+      "name": "Игруш. Нож.",
+      "type": "weapon",
+      "value": 3,
+      "quantity": 1
+    }
+  ],
+  "total_items": 6,
+  "total_slots_used": 6
+}
