@@ -1,8 +1,10 @@
 import json
 import math
+import textwrap
 import time
 import random
 import ctypes
+import os
 from typing import List, Dict, Any
 
 import pygame
@@ -10,11 +12,6 @@ import pygame
 # Initialize Pygame
 pygame.init()
 pygame.mixer.init()
-
-# TODO: отражение в зеркале
-# TODO: переключение света в детской комнате
-# TODO: возможность лечь спать, после первой ночи - кусок на полу
-# TODO: диалоги с Ториэль и битва с ней
 
 user32 = ctypes.windll.user32
 
@@ -86,7 +83,9 @@ maps = {
     "home2": "locs/home2.png",
     "home3": "locs/home3.png",
     "home4": "locs/home4.png",
+    "for_mirror": "locs/for_mirror.png",
     "home5": "locs/home5.png",
+    "home5_night": "locs/home5_night.png",
     "home6": "locs/home6.png",
     "ruins27": "locs/ruins27.png",
     "ruins28": "locs/ruins28.png",
@@ -120,6 +119,11 @@ enemies = {
     "vegetoid_world": "images/vegetoid_world.png",
     "vegetoid_battle": "images/vegetoid_battle.png",
     "migosp": "images/migosp.png",
+    "toriel_boss": "images/toriel_boss.png",
+    "flowey_end_img": "images/flowey_end_img.png",
+    "flowey_laugh_end_1": "images/flowey_laugh_end_1.png",
+    "flowey_laugh_end_2": "images/flowey_laugh_end_2.png",
+    "flowey_laugh_end_3": "images/flowey_laugh_end_3.png",
 }
 flowey_pos = (3020, -640)
 
@@ -633,10 +637,10 @@ forbidden_zones = [
     pygame.Rect(49950, -11110, 50, 1),
 
     # Home 5
-    pygame.Rect(47880, -12260, 60, 1),
-    pygame.Rect(47880, -12260, 1, 500),
-    pygame.Rect(47980, -12290, 60, 1),
-    pygame.Rect(47880, -11840, 400, 1),
+    pygame.Rect(47870, -12260, 60, 1),
+    pygame.Rect(47870, -12260, 1, 500),
+    pygame.Rect(47970, -12290, 60, 1),
+    pygame.Rect(47870, -11840, 400, 1),
     pygame.Rect(48050, -12260, 120, 1),
     pygame.Rect(48190, -12240, 160, 1),
     pygame.Rect(48310, -12240, 170, 120),
@@ -801,7 +805,8 @@ tracks = {
 
 # Game states
 running = True
-standard = True
+main_menu = True
+standard = False
 choosing_action = False
 battle_with_flowey = False
 is_teleporting = False
@@ -816,6 +821,7 @@ whimsun = False
 moldsmal = False
 napstablook = False
 vegetoid = False
+toriel_boss = False
 
 # Phone states
 phone_action = 1
@@ -1830,7 +1836,27 @@ toriel_path = [
     {"x": 46450, "y": -8950, "wait": False, "tp": False, "dialog": False, "mes": ""},
     {"x": 46250, "y": -9350, "wait": False, "tp": False, "dialog": False, "mes": ""},
     {"x": 46250, "y": -9650, "wait": True, "tp": True, "dialog": False, "mes": ""},
-    {"x": 46350, "y": -9650, "wait": True, "tp": False, "dialog": False, "mes": ""},
+    {"x": 46220, "y": -11035, "wait": True, "tp": False, "dialog": True, "mes": "toriel_mes_24"},
+    {"x": 46650, "y": -11035, "wait": False, "tp": True, "dialog": False, "mes": ""},
+    {"x": 47890, "y": -11035, "wait": False, "tp": False, "dialog": False, "mes": ""},
+    {"x": 47880, "y": -11035, "wait": True, "tp": False, "dialog": False, "mes": ""},
+    {"x": 47880, "y": -11035, "wait": True, "tp": False, "dialog": True, "mes": "toriel_mes_25"},
+    {"x": 48250, "y": -11035, "wait": True, "tp": False, "dialog": False, "mes": ""},
+    {"x": 48250, "y": -11035, "wait": True, "tp": False, "dialog": False, "mes": ""},
+    {"x": 48250, "y": -11035, "wait": True, "tp": False, "dialog": True, "mes": "toriel_mes_26"},
+    {"x": 48200, "y": -11035, "wait": True, "tp": False, "dialog": False, "mes": ""},
+    {"x": 48200, "y": -11035, "wait": True, "tp": False, "dialog": True, "mes": "toriel_mes_27"},
+    {"x": 47780, "y": -11035, "wait": False, "tp": True, "dialog": False, "mes": ""},
+    {"x": 49870, "y": -9900, "wait": True, "tp": False, "dialog": True, "mes": "toriel_mes_28"},
+    {"x": 50970, "y": -9900, "wait": False, "tp": True, "dialog": False, "mes": ""},
+    {"x": 50970, "y": -9900, "wait": True, "tp": False, "dialog": True, "mes": "toriel_mes_29"},
+    {"x": 51730, "y": -9900, "wait": False, "tp": True, "dialog": False, "mes": ""},
+    {"x": 51730, "y": -9900, "wait": True, "tp": False, "dialog": True, "mes": "toriel_mes_30"}, 
+    {"x": 51730, "y": -10750, "wait": False, "tp": True, "dialog": False, "mes": ""},
+    {"x": 51730, "y": -10750, "wait": True, "tp": True, "dialog": True, "mes": "toriel_mes_31"},
+    {"x": 100000, "y": 100000, "wait": False, "tp": True, "dialog": False, "mes": ""},
+    {"x": 100000, "y": 100000, "wait": True, "tp": True, "dialog": False, "mes": ""},
+    {"x": 100000, "y": 100000, "wait": True, "tp": False, "dialog": False, "mes": ""},
 ]
 
 toriel_speed = 5
@@ -1966,6 +1992,127 @@ toriel_mes_23 = [
     "* Что же, полагаю, я\n  больше не смогу\n  скрывать это.",
     "* Пойдем, дитя!"
 ]
+toriel_mes_24 = [
+    "* Ты чувствуешь этот запах?",
+    "* Сюрприз!",
+    "* Это ириско-коричный пирог.",
+    "* Я подумала, мы можем\n  отпраздновать твое\n  прибытие.",
+    "* Хочется, чтобы ты\n  хорошо провел время,\n  находясь здесь.",
+    "* Так что, я отложу\n  улиточный пирог\n  до вечера.",
+    "* Пойдем, у меня для тебя есть\n  еще один сюрприз."
+]
+toriel_mes_25 = [
+    "* Вот и он!"
+]
+toriel_mes_26 = [
+    "* Твоя собственная\n  комната. Я надеюсь,\n  тебе понравится!"
+]
+toriel_mes_27 = [
+    "* ...",
+    "* Что-то подгорает?..\n* М-м, чувствуй себя\n  как дома!"
+]
+toriel_mes_28 = [
+    "* Ты хочешь узнать, как\n  вернуться \"домой\",\n  не так ли?",
+    "* Впереди нас находится\n  конец РУИН.",
+    "* Единственный проход\n  в остальную часть\n  подземелья.",
+    "* Я собираюсь разрушить его.",
+    "* Никто не сможет\n  выбраться снова.",
+    "* Теперь будь хорошим\n  ребенком и поднимись\n  наверх."
+]
+toriel_mes_29 = [
+    "* Каждый человек, что\n  попадает сюда, встречает\n  одну судьбу.",
+    "* Я вижу это снова\n  и снова.",
+    "* Они приходят.", 
+    "* Они уходят.",
+    "* Они умирают.",
+    "* Ты наивное дитя...\n* Если ты покинешь РУИНЫ...",
+    "* Он...\n* АЗГОР...\n* Убьет тебя.",
+    "* Я лишь защищаю тебя,\n  ты это понимаешь?",
+    "* ... иди в свою комнату."
+]
+toriel_mes_30 = [
+    "* Не пытайся меня\n  остановить.",
+    "* Это последнее\n  предупреждение\n  для тебя."
+]
+toriel_mes_31 = [
+    "* Ты так сильно\n  хочешь уйти?",
+    "* Хм.",
+    "* Ты такой же, как и\n  остальные.",
+    "* Есть только одно\n  решение этой ситуации.",
+    "* Докажи...",
+    "* Докажи мне, что ты\n  достаточно силен,\n  чтобы выжить."
+]
+
+toriel_chair_mes_1 = [
+    "* Ну здравствуй, малютка!",
+    "* Пиpoг eщe нe oстыл."
+]
+toriel_chair_mes_2 = [
+    "* Сладких снов."
+]
+toriel_chair_mes_3 = [
+    "* Значит, ты предпочтёшь\n  не ложиться и поболтать\n  со мной?",
+    "* 3дecь тaк мноrо стapых\n  книг, которыми я хочу\n  поделиться.",
+    "* Я хочу показать тeбe\n  моё любимое место\n  для охоты на жуков.",
+    "* Также я приготовила\n  программу для твоего\n  образования.",
+    "* Это может стать\n  для тебя\n  неожиданностью...",
+    "* Но я всегда хотела\n  быть yчителем.",
+    "* Bообщe, возможно,\n  это не слишком\n  удивительно.",
+    "* И ВСЕ ЖЕ.",
+    "*Я paда, что ты\n  живешь здесь.",
+    "* Тебе чего-то\n  хотелось?"
+]
+toriel_chair_mes_3_1 = [
+    "* Тебе чего-то хотелось?"
+]
+toriel_chair_mes_4 = [
+    "* Что ж, поговори со мной\n  снова, если тeбe\n  что-нибудь понадобится."
+]
+toriel_chair_mes_4_1 = [
+    "* Что?\n* Теперь... это твой дом.",
+    "* Эм... хочешь послушать что я сейчас читаю?"
+]
+toriel_chair_mes_5 = [
+    "* О, здравствуй!",
+    "* Teбe хотелось\n  послушать об этой\n  книге, что я читаю?",
+    "* Она называется\n \"72 Применения\n  Улиткам\"."
+]
+toriel_chair_mes_6 = [
+    "* Было ли тебе известно,\n  что улитки...",
+    "* Имеют язык, похожий\n  на бензопилу, который\n  нaзывaeтся Радулой?"
+]
+toriel_chair_mes_7 = [
+    "* Чтo ж, oбpaтиcь ко мнe,\n  если тебе понадобится\n  что-то ещё."
+]
+toriel_chair_mes_8 = [
+    "* Если тебе что-нибудь\n  понадобится, просто\n  спроси."
+]
+toriel_chair_mes_9 = [
+    "* ...",
+    "* Мне нужно кое-что\n  сделать.",
+    "* Оставайся здесь."
+]
+
+chair_choice_action = 1
+first_chair_choice = False
+second_chair_choice = False
+third_chair_choice = False
+fourth_chair_choice = False
+fifth_chair_choice = False
+first_chair_dialogue = True
+second_chair_dialogue = False
+third_chair_dialogue = False
+fourth_chair_dialogue = False
+fifth_chair_dialogue = False
+sixth_chair_dialogue = False
+seventh_chair_dialogue = False
+eighth_chair_dialogue = False
+ninth_chair_dialogue = False
+tenth_chair_dialogue = False
+end_chair_dialogue = False
+toriel_end = False
+is_pie = True
+
 string = []
 
 # Info Froggit 3 variables
@@ -2025,9 +2172,672 @@ fire_animation_data = {
     'frame': 0,
 }
 
+# Mirror
+REFLECT_LINE_Y_WORLD = -11050
+
+MIRROR_X_MIN = 49675
+MIRROR_X_MAX = 49895
+
+MIRROR_DIRECTION = {
+    'up': 'down',
+    'down': 'up',
+    'left': 'left',
+    'right': 'right',
+}
+
+mirror_animation_data = {
+    'frame': 0,
+    'timer': 0,
+    'speed': 0.2,
+    'direction': 'down',
+    'is_moving': False,
+}
+
+# Night
+is_night = False
+
+# Blanket
+pie_slice = pygame.image.load("images/pie_slice.png").convert_alpha()
+blanket = pygame.image.load("images/blanket.png").convert_alpha()
+blanket_map_x = 48308
+blanket_map_y = -12160
+
+is_sleep = False
+is_aweking = False
+
+black_screen = pygame.image.load("locs/black_screen.png").convert_alpha()
+alpha_ratio = 0
+
+pie_visible = False
+pie_taken = False
+
 # Toriel handholding
 handholding_active = False
 current_toriel_sprites = toriel_sprites
+
+# Toriel ruffle
+ruffle_toriel = False
+ruffle_done = False
+ruffle_start_time = 0
+RUFFLE_DURATION = 5000
+
+# Toriel chair
+chair_toriel = pygame.image.load("toriel/chair_toriel.png").convert_alpha()
+
+# Toriel Boss
+toriel_boss_hp = 440
+max_toriel_boss_hp = 440
+toriel_boss_atk_1 = 4
+toriel_boss_atk_2 = 3
+toriel_boss_def = 0
+toriel_boss_ended = False
+toriel_boss_choice = False
+toriel_boss_choice_action = 1
+toriel_boss_attacking = False
+battle_with_toriel_boss = False
+toriel_boss_action_1 = False
+toriel_boss_action_2 = False
+toriel_boss_things = False
+toriel_boss_mercy = False
+toriel_boss_end = None
+true_victory_toriel_boss = False
+toriel_boss_dead = False
+toriel_boss_supported = False
+mercy_toriel_boss_action = 1
+support_toriel_boss = False
+threaten_toriel_boss = False
+flirt_toriel_boss = False
+check_toriel_boss = False
+talking_toriel_boss = 1
+toriel_boss_checked = False
+toriel_boss_flirted = False
+toriel_boss_threaten = False
+toriel_boss_attack_counter = 0
+toriel_boss_support_counter = 0
+toriel_boss_mercy_end = False
+toriel_boss_atk_1 = pygame.image.load("images/toriel_atk_1.png").convert_alpha()
+toriel_boss_atk_2 = pygame.image.load("images/toriel_atk_2.png").convert_alpha()
+dialogue_cloud_toriel = pygame.image.load("images/dialogue_cloud_toriel.png").convert_alpha()
+toriel_boss_attack = 0
+toriel_boss_attack_1_spawn_timer = 0
+toriel_boss_attack_1_timer = 0
+toriel_boss_attack_1_duration = 0
+toriel_boss_attack_2_spawn_timer = 0
+toriel_boss_attack_2_timer = 0
+toriel_boss_attack_2_duration = 0
+TORIEL_POS = (640, 40)
+TB_HAND_DMG = 4
+TB_FIRE_DMG = 3
+TB_WAVE_DMG = 4
+TB_EXP_REWARD = 0
+TB_GOLD_REWARD = 0
+TB_MERCY_NEEDED = 25 
+TB_STOP_ATTACK_AT = 12  
+TB_BREAK_ONLY_AT = 11     
+TB_FINISH_RATIO = 0.5     
+TB_GENOCIDE_VALUE = 22  
+TB_SPAWN_LEAD = 130 
+
+
+def tb_wrap(s, width=24):
+    """Перенос строк для облачка с репликой."""
+    return "\n".join(textwrap.wrap(s, width)) or s
+
+
+def tb_wrap_all(lines, width=24):
+    return [tb_wrap(s, width) for s in lines]
+
+
+toriel_boss_mes_before = [
+    "Ты хочешь узнать, как вернуться «домой», не так ли?",
+    "Впереди нас находится конец РУИН.", "Единственный проход в остальную часть подземелья.",
+    "Я собираюсь разрушить его.", "Никто больше не сможет уйти.",
+    "Теперь будь хорошим ребёнком и поднимись наверх.",
+    "Каждого человека, упавшего сюда, постигает одна участь.",
+    "Я наблюдала это раз за разом.", "Они приходят.", "Они уходят.", "Они умирают.",
+    "Ты наивное дитя...", "Если ты покинешь РУИНЫ...", "Он... АЗГОР... Убьёт тебя.",
+    "Я лишь защищаю тебя, понимаешь?", "...иди в свою комнату.",
+    "Не пытайся меня остановить.", "Это твоё последнее предупреждение.",
+    "Ты так сильно хочешь уйти?", "Хм.", "Ты такой же, как и остальные.",
+    "Есть только одно решение этой ситуации.", "Докажи...",
+    "Докажи мне, что ты достаточно силён, чтобы выжить.",
+]
+toriel_boss_mes_before_fled_return = ["Уже?", "Что заставит тебя усвоить урок?"]
+toriel_boss_mes_fled = ["Верно. Поднимись наверх."]                    
+
+TB_MENU_START = "* Ториэль преграждает путь!"
+TB_MENU_FLAVOR = ["* Ториэль смотрит сквозь вас.", "* Ториэль готовит магическую атаку.",
+                  "* Ториэль делает глубокий вдох.", "* Ториэль действует отстранённо."]
+TB_MENU_STOPPED = "* ..."
+
+TB_CHECK_TEXT = "* ТОРИЭЛЬ\n* Знает, что для вас лучше."
+TB_TALK_LINES = [
+    "* Вы не можете придумать хоть какую-нибудь\n  тему для разговора.",
+    "* Вы снова попытались придумать,\n  что бы сказать, но...",
+    "* Иронично, но, похоже, разговор не является\n  решением в данной ситуации.",
+]
+TB_TALK_GENOCIDE = "* Не стоит и говорить с ней."
+
+TB_MERCY_LINES = tb_wrap_all([
+    ".....", "..... .....", "..... ..... .....", "?..", "Что ты делаешь?", "Сражайся или беги!",
+    "Что ты хочешь этим доказать?", "Сражайся или уходи!", "Прекрати.", "Прекрати на меня так смотреть.",
+    "Уйди!", "...", "... ...", "Знаю, ты хочешь домой, но...", "Но, пожалуйста... Иди наверх.",
+    "Обещаю, что хорошо позабочусь о тебе здесь.", "Знаю, у нас многого нет, но...",
+    "У нас может быть хорошая жизнь здесь.", "Почему ты всё усложняешь?", "Пожалуйста, иди наверх.",
+    ".....", "Ха-ха...", "Жалко, не правда ли? Я не могу спасти даже одного ребёнка.", "...",
+])
+TB_MERCY_END = tb_wrap_all([
+    "Нет, я понимаю.", "Ты просто будешь несчастлив, застряв здесь внизу.",
+    "РУИНЫ становятся очень малы, как только ты начинаешь осваивать их.",
+    "Будет неправильным для тебя расти в месте подобном этому.",
+    "Мои ожидания... Моё одиночество... Мои страхи...",
+    "Ради тебя, моё дитя... Я отодвину их назад.",
+    "Если ты и правда хочешь покинуть РУИНЫ...", "Я не буду тебя останавливать.",
+    "Однако, когда ты уйдёшь...", "Пожалуйста, не возвращайся.", "Надеюсь, ты понимаешь.",
+    "Прощай, моё дитя.",
+])
+TB_DEATH_LINES = {
+    "kill": tb_wrap_all([
+        "Аргх...", "Ты сильнее, чем я думала...", "Послушай меня, малыш...",
+        "Если ступишь за порог этой двери,", "Ступай так далеко, как только можешь.",
+        "В конце концов, ты найдёшь выход.", "... ....",
+        "АЗГОР... Не дай АЗГОРУ забрать твою душу.", "Его план не должен осуществиться.",
+        ".......", "Ты ведь будешь умницей?", "Дитя моё."]),
+    "betrayal": tb_wrap_all([
+        "Ты...", "... когда я была полностью уязвима...",
+        "А я ещё беспокоилась, что ты не впишешься там...",
+        "Эхе-хе-хе!!! Ты действительно ничем не отличаешься от них!", "Ха... Ха..."]),
+    "genocide": tb_wrap_all([
+        "Т... Ты... Действительно так сильно меня ненавидишь?",
+        "Теперь я вижу, кого защищала, держа тебя здесь.", "Не тебя...", "А их!", "Ха... ха..."]),
+}
+
+TB_DECOR_RECTS = [
+    (20, 20, 500, 420), (20, 20, 390, 220), (270, 20, 140, 420), (408, 120, 112, 60),
+    (408, 120, 112, 30), (408, 120, 57, 320), (408, 238, 57, 202),
+    (1020, 20, 500, 420), (1130, 20, 390, 220), (1130, 20, 140, 420), (1020, 120, 112, 60),
+    (1020, 120, 112, 30), (1020, 120, 57, 320), (1075, 238, 57, 202),
+]
+TB_BUTTON_RECTS = [(60, 760, 250, 80), (445, 760, 280, 80), (860, 760, 220, 80), (1220, 760, 280, 80)]
+TB_BUTTON_LABELS = [("БИТВА", 130), ("ДЕЙСТВ", 515), ("ВЕЩИ", 930), ("ПОЩАДА", 1290)]
+TB_BUTTON_HEART_X = [83, 468, 883, 1243]
+
+TB_ACT_ITEMS = [("* Оценить", 160, 475, 100, 490), ("* Говорить", 690, 475, 630, 490)]
+TB_ACT_KINDS = {1: "check", 2: "talk"}
+
+
+def draw_battle_buttons(selected=0):
+    for i, (rect, (label, tx)) in enumerate(zip(TB_BUTTON_RECTS, TB_BUTTON_LABELS), start=1):
+        color = YELLOW if i == selected else ORANGE
+        pygame.draw.rect(screen, color, rect, 6)
+        draw_text(label, 56, color, tx, 768)
+    if selected:
+        screen.blit(heart_image, (TB_BUTTON_HEART_X[selected - 1], 786))
+
+
+def tb_center_heart(box):
+    hw, hh = heart_image.get_size()
+    heart_pos[0] = box.centerx - hw // 2
+    heart_pos[1] = box.centery - hh // 2
+
+
+def tb_clamp(v, lo, hi):
+    return max(lo, min(hi, v))
+
+
+class TBFire:
+    def __init__(self, x, y, vx=0.0, vy=0.0, dmg=TB_WAVE_DMG, kind="fall"):
+        self.x, self.y, self.vx, self.vy = x, y, vx, vy
+        self.dmg = dmg
+        self.kind = kind      
+        self.stopped = False
+        self.deflected = False
+        self.wait = None          
+
+    def rect(self):
+        w, h = toriel_boss_atk_2.get_size()
+        return pygame.Rect(int(self.x - w * 0.3), int(self.y - h * 0.3), int(w * 0.6), int(h * 0.6))
+
+    def draw(self, surf):
+        surf.blit(toriel_boss_atk_2, toriel_boss_atk_2.get_rect(center=(int(self.x), int(self.y))))
+
+
+class TBAttack:
+    duration = 8.0
+
+    def __init__(self, box):
+        self.box = box
+        self.t = 0.0
+        self.fires = []
+        self.finished = False
+
+    def update(self, dt, heart_rect):
+        raise NotImplementedError
+
+    def draw(self, surf):
+        for f in self.fires:
+            f.draw(surf)
+
+    def damage_at(self, heart_rect):
+        dmg = 0
+        for f in self.fires:
+            if self.box.collidepoint(f.x, f.y) and f.rect().colliderect(heart_rect):
+                dmg = max(dmg, f.dmg)
+        return dmg
+
+    def bounce(self, f, pad=12, loss=0.9):
+        b = self.box
+        if f.x < b.left + pad:
+            f.x, f.vx = b.left + pad, abs(f.vx) * loss
+        elif f.x > b.right - pad:
+            f.x, f.vx = b.right - pad, -abs(f.vx) * loss
+        if f.y < b.top + pad:
+            f.y, f.vy = b.top + pad, abs(f.vy) * loss
+        elif f.y > b.bottom - pad:
+            f.y, f.vy = b.bottom - pad, -abs(f.vy) * loss
+
+
+class TBHands(TBAttack):
+    SWEEP_TIME = 2.4
+    TRAIL_STEP = 0.30   
+    ARC_DEPTH = 0.22 
+    EDGE_MARGIN = 26
+    LAUNCH_SPEED = 400.0
+    LAUNCH_STAGGER = 0.05 
+    FRICTION = 0.6
+    WALL_LOSS = 0.9
+    STOP_SPEED = 25.0
+
+    def __init__(self, box):
+        super().__init__(box)
+        self.hands = [False] + ([True] if random.random() < 0.5 else [])
+        self.phase = "sweep"
+        self.progress = 0.0
+        self.trail_cd = 0.0
+        self.img = toriel_boss_atk_1
+        self.img_flipped = pygame.transform.rotate(toriel_boss_atk_1, 180)
+
+    def hand_pos(self, p, mirrored):
+        b, m = self.box, self.EDGE_MARGIN
+        k = math.sin(math.pi * p)
+        depth = b.height * self.ARC_DEPTH
+        if not mirrored:
+            return b.left + m + (b.width - 2 * m) * p, b.top + m + depth * k
+        return b.right - m - (b.width - 2 * m) * p, b.bottom - m - depth * k
+
+    def hand_rects(self):
+        out = []
+        for mirrored in self.hands:
+            x, y = self.hand_pos(self.progress, mirrored)
+            img = self.img_flipped if mirrored else self.img
+            out.append((img, img.get_rect(center=(int(x), int(y)))))
+        return out
+
+    def update(self, dt, heart_rect):
+        self.t += dt
+        if self.phase == "sweep":
+            self.progress = min(self.t / self.SWEEP_TIME, 1.0)
+            self.trail_cd -= dt
+            if self.trail_cd <= 0:
+                self.trail_cd = self.TRAIL_STEP
+                for mirrored in self.hands:
+                    x, y = self.hand_pos(self.progress, mirrored)
+                    self.fires.append(TBFire(x, y, dmg=TB_FIRE_DMG, kind="stuck"))
+            if self.progress >= 1.0:
+                self.phase = "bounce"
+                for i, f in enumerate(self.fires):
+                    f.wait = i * self.LAUNCH_STAGGER
+        else:
+            moving = False
+            damp = self.FRICTION ** dt
+            for f in self.fires:
+                if f.wait is not None: 
+                    f.wait -= dt
+                    if f.wait <= 0:
+                        ang = math.atan2(heart_rect.centery - f.y, heart_rect.centerx - f.x)
+                        f.vx = math.cos(ang) * self.LAUNCH_SPEED
+                        f.vy = math.sin(ang) * self.LAUNCH_SPEED
+                        f.wait = None
+                    moving = True
+                    continue
+                if f.stopped:
+                    continue
+                f.x += f.vx * dt
+                f.y += f.vy * dt
+                self.bounce(f, loss=self.WALL_LOSS)
+                f.vx *= damp
+                f.vy *= damp
+                if math.hypot(f.vx, f.vy) < self.STOP_SPEED:
+                    f.vx = f.vy = 0.0
+                    f.stopped = True
+                else:
+                    moving = True
+            if not moving:
+                self.finished = True
+
+    def draw(self, surf):
+        super().draw(surf)
+        if self.phase == "sweep":
+            for img, r in self.hand_rects():
+                surf.blit(img, r)
+
+    def damage_at(self, heart_rect):
+        if self.phase == "sweep":
+            for _, r in self.hand_rects():
+                if r.inflate(-14, -14).colliderect(heart_rect):
+                    self.finished = True
+                    return TB_HAND_DMG
+        return super().damage_at(heart_rect)
+
+
+class TBWaves(TBAttack):
+    duration = 9.0
+    FALL_SPEED = 240.0
+    SPAWN_STEP = 0.11
+    CYCLE = 2.4
+    BURST = 1.3
+    PHASE_SPEED = 4.0
+    MIN_HALF = 60 
+    HALF_VAR = 40
+    LOW_TOP = 540
+    RISE_SPEED = 170.0
+    RISE_STEP = 0.5
+
+    def __init__(self, box, low=False):
+        super().__init__(box)
+        self.low = low
+        self.top0 = box.top
+        self.floor = box.bottom - 22
+        self.cx = box.centerx
+        self.burst_idx = -1
+        self.spawn_cd = 0.0
+        self.side_cd = 0.0
+
+    def update(self, dt, heart_rect):
+        self.t += dt
+        b = self.box
+        if self.low:
+            k = min(1.0, self.t / 0.5)
+            bottom = b.bottom
+            b.top = int(self.top0 + (self.LOW_TOP - self.top0) * k)
+            b.height = bottom - b.top
+
+        idx = int(self.t // self.CYCLE)
+        if idx != self.burst_idx:
+            self.burst_idx = idx
+            m = self.MIN_HALF + self.HALF_VAR
+            self.cx = tb_clamp(heart_rect.centerx, b.left + 15 + m, b.right - 15 - m)
+
+        if self.t < self.duration - 2.5:
+            if (self.t % self.CYCLE) < self.BURST:
+                self.spawn_cd -= dt
+                if self.spawn_cd <= 0:
+                    self.spawn_cd = self.SPAWN_STEP
+                    half = self.MIN_HALF + self.HALF_VAR * (0.5 + 0.5 * math.sin(self.t * self.PHASE_SPEED))
+                    for sign in (-1, 1):
+                        self.fires.append(TBFire(self.cx + sign * half, b.top - TB_SPAWN_LEAD,
+                                                 0, self.FALL_SPEED))
+            if self.low:
+                self.side_cd -= dt
+                if self.side_cd <= 0:
+                    self.side_cd = self.RISE_STEP
+                    if random.random() < 0.5:
+                        x = b.left + 18 + random.uniform(0, 35)
+                    else:
+                        x = b.right - 18 - random.uniform(0, 35)
+                    self.fires.append(TBFire(x, self.floor, 0, -self.RISE_SPEED, kind="rise"))
+
+        for f in self.fires[:]:
+            if f.kind == "fall":
+                f.y += f.vy * dt
+                if f.y >= self.floor:
+                    f.y, f.vy, f.kind = self.floor, 0.0, "stuck"
+            elif f.kind == "rise":
+                f.y += f.vy * dt
+                if f.y < b.top - 20:
+                    self.fires.remove(f)
+
+        if self.t >= self.duration:
+            self.finished = True
+
+
+class TBSpiral(TBAttack):
+    duration = 9.0
+    FALL_SPEED = 170.0
+    WAVE_STEP = 1.4
+    SPACING = 26
+    WAVE_AMP = 20
+
+    def __init__(self, box):
+        super().__init__(box)
+        self.wave_cd = 0.0
+        self.phase = 0.0
+
+    def update(self, dt, heart_rect):
+        self.t += dt
+        b = self.box
+        self.wave_cd -= dt
+        if self.t < self.duration - 3.0 and self.wave_cd <= 0:
+            self.wave_cd = self.WAVE_STEP
+            self.phase += 0.9
+            n = int((b.width - 24) / self.SPACING)
+            for i in range(n + 1):
+                x = b.left + 12 + i * (b.width - 24) / n
+                y = b.top - TB_SPAWN_LEAD + self.WAVE_AMP * math.sin(i * 0.55 + self.phase)
+                self.fires.append(TBFire(x, y, 0, self.FALL_SPEED))
+        for f in self.fires[:]:
+            f.y += f.vy * dt
+            if f.y > b.bottom + 25:
+                self.fires.remove(f)
+        if self.t >= self.duration and not self.fires:
+            self.finished = True
+
+
+class TBBreak(TBAttack):
+    duration = 7.0
+    REPEL_RADIUS = 55.0     
+    REPEL_SPEED = 120.0   
+    GRAVITY = 220.0          
+
+    def __init__(self, box):
+        super().__init__(box)
+        self.spawn_cd = 0.0
+
+    def update(self, dt, heart_rect):
+        self.t += dt
+        b = self.box
+        if self.t < self.duration - 1.5:
+            self.spawn_cd -= dt
+            if self.spawn_cd <= 0:
+                self.spawn_cd = 0.16
+                self.fires.append(TBFire(random.uniform(b.left + 15, b.right - 15), b.top - TB_SPAWN_LEAD,
+                                         0, random.uniform(170, 230), dmg=0))
+        hx, hy = heart_rect.center
+        for f in self.fires[:]:
+            if not f.deflected:
+                dx, dy = f.x - hx, f.y - hy
+                dist = math.hypot(dx, dy)
+                if dist < self.REPEL_RADIUS:
+                    if dist < 1:
+                        dx, dy, dist = 1.0, -1.0, 1.414
+                    f.vx = dx / dist * self.REPEL_SPEED
+                    f.vy = dy / dist * self.REPEL_SPEED
+                    f.deflected = True
+            else:
+                f.vy += self.GRAVITY * dt
+            f.x += f.vx * dt
+            f.y += f.vy * dt
+            if (f.y > b.bottom + 30 or f.y < b.top - TB_SPAWN_LEAD - 60
+                    or f.x < b.left - 40 or f.x > b.right + 40):
+                self.fires.remove(f)
+        if self.t >= self.duration:
+            self.finished = True
+
+    def damage_at(self, heart_rect):
+        return 0
+
+
+def tb_make_attack(kind, box):
+    return {
+        "hands": lambda: TBHands(box),
+        "waves1": lambda: TBWaves(box, False),
+        "waves2": lambda: TBWaves(box, True),
+        "spiral": lambda: TBSpiral(box),
+        "break": lambda: TBBreak(box),
+    }[kind]()
+
+
+class TorielBattle:
+    BOX = pygame.Rect(580, 460, 380, 250)
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.state = "menu"
+        self.prev_state = None
+        self.action = 1
+        self.act_idx = 1
+        self.act_kind = None
+        self.item_idx = 0
+        self.item = None
+        self.mercy_sel = 0
+        self.mercy_count = 0
+        self.talk_count = 0
+        self.attack = None
+        self.last_kind = None
+        self.attack_counter = 0
+        self.box = self.BOX.copy()
+        self.invuln = 0.0
+        self.cloud = None
+        self.dmg = 0
+        self.death_route = "kill"
+        self.menu_text = TB_MENU_START
+
+    def pick_attack_kind(self, hp):
+        if hp <= 2 or self.mercy_count >= TB_BREAK_ONLY_AT:
+            return "break"
+        if self.attack_counter == 0:
+            return "hands"
+        pool = [k for k in ("hands", "waves1", "waves2", "spiral") if k != self.last_kind]
+        return random.choice(pool)
+
+    def begin_enemy_turn(self, cloud=None):
+        self.state = "intro"
+        self.cloud = cloud
+        self.box = self.BOX.copy()
+        tb_center_heart(self.box)
+
+    def start_attack(self, hp):
+        if self.mercy_count >= TB_STOP_ATTACK_AT:   
+            self.end_attack(count=False)
+            return
+        self.last_kind = self.pick_attack_kind(hp)
+        self.attack = tb_make_attack(self.last_kind, self.box)
+        self.invuln = 0.0
+        self.state = "attack"
+
+    def end_attack(self, count=True):
+        self.attack = None
+        if count:
+            self.attack_counter += 1
+        self.box = self.BOX.copy()
+        self.state = "menu"
+        self.action = 1
+        self.act_idx = 1
+        self.menu_text = TB_MENU_STOPPED if self.mercy_count >= TB_STOP_ATTACK_AT else random.choice(TB_MENU_FLAVOR)
+
+    def spare_attempt(self):
+        """Попытка пощады (кнопка Пощадить ИЛИ промах по шкале атаки)."""
+        self.mercy_count += 1
+        if self.mercy_count >= TB_MERCY_NEEDED:
+            self.state = "mercy_done"
+        else:
+            self.begin_enemy_turn([TB_MERCY_LINES[self.mercy_count - 1]])
+
+
+tb = TorielBattle()
+
+# End Flowey
+end_flowey_mes_with_exp = [
+    "* Умно.\n  Ооооооочень умно.",
+    "* Думаешь, ты\n  самый умный, да?",
+    "* В этом мире\n  убей или будешь убит.",
+    "* Так значит, ты\n  смог играть по\n  собственным правилам.",
+    "* Ты пощадил жизнь\n  одного существа.",
+    "* Фроггит, вимсан.\n  вегетоид, лукс.\n  мигосп, молдсмол.",
+    "* Подумай об этих именах.",
+    "* Как думаешь,\n  у кого-то из этих\n  монстров есть семьи?",
+    "* Как думаешь,\n  у кого-то из них\n  есть друзья?",
+    "* Каждый из них мог\n  быть чьей-то Ториэль.",
+    "* Чёртов эгоист.",
+    "* Кто-то умер\n  из-за тебя.",
+]
+
+end_flowey_mes_without_exp = [
+    "* Умно.\n  Ооооооочень умно.",
+    "* Думаешь, ты\n  самый умный, да?",
+    "* В этом мире\n  убей или будешь убит.",
+    "* Так значит, ты\n  смог играть по\n  собственным правилам.",
+    "* Ты пощадил жизнь\n  одного существа.",
+    "* Хи-хи-хи...",
+    "* Уверен, ты\n  чувствуешь себя отлично.",
+    "* В этот раз ты\n  никого не убил.",
+    "* Но как ты поступишь,\n  если встретишь\n  беспощадного убийцу?",
+    "* Ты будешь умирать,\n  умирать и умирать.",
+    "* Пока не устанешь пытаться.",
+    "* Что будешь делать тогда?",
+    "* Убьёшь его, разочаровавшись?",
+    "* Или сдашься и\n  оставишь этот мир...",
+    "* ...и позволишь МНЕ\n  унаследовать силу\n  контролировать всё?",
+    "* Я — принц будущего\n  этого мира.",
+    "* Не волнуйся, мой\n  юный монарх, я не\n  займусь цареубийством.",
+    "* Всё ГОРАЗДО интереснее."
+]
+
+end_flowey_genocide_mes = [
+    "* Умно.\n  Ооооооочень умно.",
+    "* Думаешь, ты\n  самый умный, да?",
+    "* В этом мире\n  убей или будешь убит.",
+    "* Так значит, ты\n  смог играть по\n  собственным правилам.",
+    "* Ты пощадил жизнь\n  одного существа.",
+    "* Хи-хи-хи...",
+    "* Но не действуй\n  так самоуверенно.",
+    "* Я знаю, что ты сделал.",
+    "* Ты убил её.",
+    "* А затем вернулся,\n  потому что сожалел\n  о содеянном.",
+    "* Ха-ха-ха-ха...",
+    "* Наивный идиот.",
+    "* Думаешь, ты\n  единственный, у кого\n  есть такая сила?",
+    "* Сила, способная\n  изменять мир...",
+    "* Чисто из-за\n  твоей решимости.",
+    "* Возможность\n  играть в Бога!",
+    "* Возможность \"СОХРАНЯТЬСЯ\".",
+    "* Я думал, что только\n  я владею этой силой. Но...",
+    "* Я больше не могу\n  СОХРАНЯТЬСЯ.",
+    "* Видимо, ТВОЁ\n  желание этого мира\n  больше, чем МОЁ.",
+    "* Ну-ну.",
+    "* Наслаждайся этой\n  силой, пока можешь.",
+    "* Я буду наблюдать."
+]
+
+flowey_end_end = False
+end_flowey_laugh = False
+flowey_end_names = ["flowey_laugh_end_1", "flowey_laugh_end_2", "flowey_laugh_end_3"]
+start_laugh = None
+idx = 0
+last_switch = None
+
+# Final
+end_time = None
+screen_undertale = pygame.image.load("locs/screen_undertale.png").convert_alpha()
+screen_by_maxsolotlik = pygame.image.load("locs/screen_by_maxsolotlik.png").convert_alpha()
+
+# Main Menu
+main_menu_img = pygame.image.load("locs/main_menu.png").convert_alpha()
+main_menu_toriel = pygame.image.load("locs/main_menu_toriel.png").convert_alpha()
+main_menu_napstablook = pygame.image.load("locs/main_menu_napstablook.png").convert_alpha()
+main_menu_action = 1
 
 # Screen update
 clock = pygame.time.Clock()
@@ -2103,7 +2913,7 @@ def fade_to_music(new_track, fade_time):
 # Save the game function
 def save_game(player_xx, player_yy, current_score, current_mercy, current_music, current_exp, savee, moneyy, counter,
               candies_take, ruins_genocide_counter, ruins_pacifist_counter, yellow_text, pink_text, current_armor,
-              current_weapon, filename="save.json"):
+              current_weapon, playtime_seconds, filename="save.json"):
     data = {
         "player_x": player_xx,
         "player_y": player_yy,
@@ -2120,7 +2930,8 @@ def save_game(player_xx, player_yy, current_score, current_mercy, current_music,
         "yellow_text": yellow_text,
         "pink_text": pink_text,
         "armor": current_armor,
-        "weapon": current_weapon
+        "weapon": current_weapon,
+        "playtime": playtime_seconds
     }
     with open(filename, "w", encoding='utf-8') as file:
         json.dump(data, file, ensure_ascii=False)
@@ -2147,10 +2958,11 @@ def load_game(filename="save.json"):
             data["yellow_text"],
             data["pink_text"],
             data["armor"],
-            data["weapon"]
+            data["weapon"],
+            data.get("playtime", 0)
         )
     except (FileNotFoundError, json.JSONDecodeError):
-        return 620, 350, 0, 0, None, 0, "ПУСТО", 0, 0, 0, 0, 0, True, False, 0, 0
+        return 620, 350, 0, 0, None, 0, "ПУСТО", 0, 0, 0, 0, 0, True, False, 0, 0, 0
 
 
 # Save Toriel states function
@@ -2457,8 +3269,22 @@ def load_toriel_handholding_sprites():
     return handholding_sprites
 
 
+# Ruffle animation
+def load_toriel_ruffle_sprites():
+    ruffle_sprites = {
+        "down": []
+    }
+    for direction in ["down"]:
+        ruffle_sprites[direction] = [
+            pygame.image.load(f"ruffle/ruffle_{iii}.png").convert_alpha()
+            for iii in range(1, 5)
+        ]
+    return ruffle_sprites
+
+
 toriel_handholding_sprites = load_toriel_handholding_sprites()
 
+toriel_ruffle_sprites = load_toriel_ruffle_sprites()
 
 # Define Toriel direction function
 def get_toriel_direction(current_x, current_y, target_x, target_y):
@@ -2776,47 +3602,108 @@ def check_item_exists(inventory_list, item_name):
     return False
 
 
+def update_animation(anim_data, delta_time):
+    if anim_data['is_moving']:
+        anim_data['timer'] += delta_time
+        if anim_data['timer'] >= anim_data['speed']:
+            anim_data['timer'] = 0
+            anim_data['frame'] = (anim_data['frame'] + 1) % 4
+    else:
+        anim_data['frame'] = 0
+
+
+def format_playtime(seconds: int) -> str:
+    hours = seconds // 3600
+    minutes = (seconds % 3600) // 60
+    return f"{hours}:{minutes:02d}"
+
+
+def reset_game(filename="save.json"):
+    if os.path.exists(filename):
+        os.remove(filename)
+
+
+def reset_inventory(filename="inventory.json"):
+    if os.path.exists(filename):
+        os.remove(filename)
+
+
+def reset_toriel(filename="toriel.json"):
+    if os.path.exists(filename):
+        os.remove(filename)
+
+
+def apply_progress_flags(player_map_x):
+    global tumbler1, tumbler2, stone_map_x, ruins_14_flag
+    global stone_14_3_move, stone_map_x_14_1, stone_map_x_14_2, stone_map_x_14_3
+    global toriel_calls_counter, napstablook_dead, toriel_call_ruins18
+    global napst_ruins18_visible, tumbler_ruins_18
+    global blue_switch, red_switch, green_switch
+
+    tumbler1 = False
+    tumbler2 = False
+    stone_map_x = 25100
+    ruins_14_flag = True
+    stone_14_3_move = 1
+    stone_map_x_14_1 = 31160
+    stone_map_x_14_2 = 31095
+    stone_map_x_14_3 = 31230
+    toriel_calls_counter = 0
+    napstablook_dead = False
+    toriel_call_ruins18 = False
+    napst_ruins18_visible = True
+    tumbler_ruins_18 = False
+    blue_switch = False
+    red_switch = False
+    green_switch = False
+
+    if player_map_x >= 5740:
+        tumbler1 = True
+        tumbler2 = True
+
+    if player_map_x >= 25490:
+        stone_map_x = 25292
+
+    if player_map_x >= 31950:
+        ruins_14_flag = False
+        stone_14_3_move = 7
+        stone_map_x_14_1 = 31493
+        stone_map_x_14_2 = 31493
+        stone_map_x_14_3 = 31493
+
+    if player_map_x >= 27500:
+        toriel_calls_counter = 4
+
+    if player_map_x >= 36100:
+        napstablook_dead = True
+
+    if player_map_x >= 38550:
+        toriel_call_ruins18 = True
+
+    if player_map_x >= 40880:
+        napst_ruins18_visible = False
+        tumbler_ruins_18 = True
+
+    if player_map_x >= 41700:
+        blue_switch = True
+        red_switch = True
+        green_switch = True
+
+
 # Loading game settings from the JSON file
-player_map_x, player_map_y, score, mercy, current_track, exp, current_save, money, player_counter, candies_taken, ruins_genocide_counter, ruins_pacifist_counter, yellow_text, pink_text, current_armor, current_weapon = load_game("save.json")
-toriel_current_point, toriel_state, toriel_visible, toriel_direction, toriel_message_index, toriel_x, toriel_y, toriel_animation_frame, toriel_mes_index, current_mes_var = load_toriel_state()
+session_start = time.time()
+(player_map_x, player_map_y, score, mercy, current_track, exp, current_save, money,
+    player_counter, candies_taken, ruins_genocide_counter, ruins_pacifist_counter,
+    yellow_text, pink_text, current_armor, current_weapon, playtime) = load_game("save.json")
+(toriel_current_point, toriel_state, toriel_visible, toriel_direction, toriel_message_index,
+    toriel_x, toriel_y, toriel_animation_frame, toriel_mes_index, current_mes_var) = load_toriel_state()
 inventory = load_inventory()
 previous_save = current_save
-if current_track is not None:
-    play_music(current_track)
+apply_progress_flags(player_map_x)
 current_lvl = calculate_lvl(exp)
 player_hp, player_atk, player_def = calculate_stats(current_lvl)
 current_hp = player_hp
-if player_map_x >= 5740:
-    tumbler1 = True
-    tumbler2 = True
-
-if player_map_x >= 25490:
-    stone_map_x = 25292
-
-if player_map_x >= 31950:
-    ruins_14_flag = False
-    stone_14_3_move = 7
-    stone_map_x_14_1 = 31493
-    stone_map_x_14_2 = 31493
-    stone_map_x_14_3 = 31493
-
-if player_map_x >= 27500:
-    toriel_calls_counter = 4
-
-if player_map_x >= 36100:
-    napstablook_dead = True
-
-if player_map_x >= 38550:
-    toriel_call_ruins18 = True
-
-if player_map_x >= 40880:
-    napst_ruins18_visible = False
-    tumbler_ruins_18 = True
-
-if player_map_x >= 41700:
-    blue_switch = True
-    red_switch = True
-    green_switch = True
+start_reset = False
 
 while running:
     current_time = pygame.time.get_ticks()
@@ -2827,6 +3714,74 @@ while running:
     new_map_x, new_map_y = player_map_x, player_map_y
     if keys[pygame.K_ESCAPE]:
         running = False
+
+    # Main Menu
+    if main_menu:
+        # Быстрая обработка событий
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+
+        if player_map_x >= 35900:
+            screen.blit(main_menu_napstablook, (0, 0))
+        elif player_map_x >= 2500:
+            screen.blit(main_menu_toriel, (0, 0))
+        else:
+            screen.blit(main_menu_img, (0, 0))
+
+        draw_text(name, 35, WHITE, 510, 260)
+        draw_text(f"УР {current_lvl}", 35, WHITE, 730, 260)
+        draw_text(format_playtime(playtime), 35, WHITE, 920, 260)
+        draw_text(current_save, 35, WHITE, 510, 320)
+
+        if main_menu_action == 1:
+            draw_text("Продолжить", 35, YELLOW, 530, 420)
+            draw_text("Сброс", 35, WHITE, 900, 420)
+            for event in pygame.event.get():
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_d:
+                        main_menu_action = 2
+                    elif event.key == pygame.K_RETURN or event.key == pygame.K_z:
+                        main_menu = False
+                        standard = True
+                        if current_track is not None:
+                            play_music(current_track)
+        if main_menu_action == 2:
+            draw_text("Продолжить", 35, WHITE, 530, 420)
+            draw_text("Сброс", 35, YELLOW, 900, 420)
+            for event in pygame.event.get():
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_a:
+                        main_menu_action = 1
+                    elif event.key == pygame.K_RETURN or event.key == pygame.K_z:
+                        main_menu_action = 0
+                        reset_game()
+                        reset_inventory()
+                        reset_toriel()
+
+                        (player_map_x, player_map_y, score, mercy, current_track, exp, current_save, money,
+                            player_counter, candies_taken, ruins_genocide_counter, ruins_pacifist_counter,
+                            yellow_text, pink_text, current_armor, current_weapon, playtime) = load_game()
+                        (toriel_current_point, toriel_state, toriel_visible, toriel_direction, toriel_message_index,
+                            toriel_x, toriel_y, toriel_animation_frame, toriel_mes_index, current_mes_var) = load_toriel_state()
+                        inventory = load_inventory()
+                        previous_save = current_save
+
+                        apply_progress_flags(player_map_x)
+
+                        current_lvl = calculate_lvl(exp)
+                        player_hp, player_atk, player_def = calculate_stats(current_lvl)
+                        current_hp = player_hp
+                        session_start = time.time()
+                        if current_track is not None:
+                            play_music(current_track)
+                        start_reset = True
+        
+        if start_reset:
+            if time.time() - session_start >= 0.1:
+                main_menu = False
+                standard = True
+                main_menu_action = 1
 
     # Standard action
     if standard:
@@ -2841,8 +3796,7 @@ while running:
             can_monster_attack = False
 
         animation_data['is_moving'] = False
-
-        print(player_map_x, player_map_y)
+        mirror_animation_data['is_moving'] = False
 
         if 9 <= toriel_current_point <= 16:
             can_move = False
@@ -2850,28 +3804,27 @@ while running:
         if player_map_x > 4790 and not (tumbler1 and tumbler2):
             new_map_x = min(new_map_x, 4790)
 
-        if can_move and save_move and phone_move and not handholding_active:
+        if can_move and save_move and phone_move and not handholding_active and not ruffle_toriel:
             if keys[pygame.K_w]:
                 new_map_y -= player_speed
                 animation_data.update({'direction': 'up', 'is_moving': True})
+                mirror_animation_data.update({'direction': MIRROR_DIRECTION['up'], 'is_moving': True})
             if keys[pygame.K_s]:
                 new_map_y += player_speed
                 animation_data.update({'direction': 'down', 'is_moving': True})
+                mirror_animation_data.update({'direction': MIRROR_DIRECTION['down'], 'is_moving': True})
             if keys[pygame.K_a]:
                 new_map_x -= player_speed
                 animation_data.update({'direction': 'left', 'is_moving': True})
+                mirror_animation_data.update({'direction': MIRROR_DIRECTION['left'], 'is_moving': True})
             if keys[pygame.K_d]:
                 new_map_x += player_speed
                 animation_data.update({'direction': 'right', 'is_moving': True})
+                mirror_animation_data.update({'direction': MIRROR_DIRECTION['right'], 'is_moving': True})
 
         # Update animation
-        if animation_data['is_moving']:
-            animation_data['timer'] += delta_time
-            if animation_data['timer'] >= animation_data['speed']:
-                animation_data['timer'] = 0
-                animation_data['frame'] = (animation_data['frame'] + 1) % 4
-        else:
-            animation_data['frame'] = 0
+        update_animation(animation_data, delta_time)
+        update_animation(mirror_animation_data, delta_time)
 
         # Check for forbidden areas
         future_rect = pygame.Rect(new_map_x, new_map_y, player_size[0], player_size[1])
@@ -3151,7 +4104,7 @@ while running:
             player_tp_x, player_tp_y = 100000, 100000
 
         # Calculate camera offset
-        if handholding_active:
+        if handholding_active or ruffle_toriel:
             camera_offset_x = toriel_x - player_x
             camera_offset_y = toriel_y - player_y
         else:
@@ -3200,11 +4153,20 @@ while running:
         screen.blit(load_map("home2"), (-camera_offset_x + 43720, -camera_offset_y - 11500))
         screen.blit(load_map("home3"), (-camera_offset_x + 43720, -camera_offset_y - 12500))
         screen.blit(load_map("home4"), (-camera_offset_x + 47720, -camera_offset_y - 11500))
-        screen.blit(load_map("home5"), (-camera_offset_x + 47720, -camera_offset_y - 12500))
+        if is_night:
+            screen.blit(load_map("home5_night"), (-camera_offset_x + 47720, -camera_offset_y - 12500))
+        else:
+            screen.blit(load_map("home5"), (-camera_offset_x + 47720, -camera_offset_y - 12500))
         screen.blit(load_map("home6"), (-camera_offset_x + 49220, -camera_offset_y - 12500))
         screen.blit(load_map("ruins27"), (-camera_offset_x + 49220, -camera_offset_y - 11000))
         screen.blit(load_map("ruins28"), (-camera_offset_x + 51650, -camera_offset_y - 15150))
         screen.blit(load_map("flowey_end"), (-camera_offset_x + 51250, -camera_offset_y - 17000))
+
+        if toriel_current_point == 74 and not toriel_end:
+            screen.blit(chair_toriel, (44050 - camera_offset_x, -11340 - camera_offset_y))
+
+        if -11260 <= player_map_y <= -11200 and 46320 > player_map_x > 46300 and toriel_current_point <= 74 and not toriel_end:
+            player_map_x = 46300
 
         # Draw ruins5 items
         if 8450 < toriel_x < 8670:
@@ -3357,9 +4319,6 @@ while running:
         if score < 1:
             screen.blit(load_enemies("flowey_world"), (flowey_screen_x, flowey_screen_y))
 
-        print(toriel_path[toriel_current_point])
-        print(toriel_current_point)
-
         # Flowey talking
         if player_map_y <= -500 and score < 1:
             can_move = False
@@ -3386,13 +4345,34 @@ while running:
             typing_progress = 0
 
         if toriel_visible:
+            if (toriel_current_point == 71 and toriel_state != "talking"
+                    and not ruffle_toriel and not ruffle_done):
+                ruffle_toriel = True
+                ruffle_start_time = pygame.time.get_ticks()
+                current_toriel_sprites = toriel_ruffle_sprites
+                toriel_animation_frame = 0
+                toriel_animation_timer = 0
+                toriel_state = "ruffling"
+
+            if toriel_current_point == 81:
+                standard = False
+                tb.reset()
+                toriel_boss_hp = max_toriel_boss_hp
+                toriel_boss = True
+
             target = toriel_path[toriel_current_point]
             if toriel_state == "walking":
                 toriel_direction = get_toriel_direction(toriel_x, toriel_y, target["x"], target["y"])
 
             if toriel_state == "walking":
-                if 48 <= toriel_current_point <= 51:
+                if toriel_current_point in (48, 49, 50, 51):
                     toriel_speed = 10
+                elif toriel_current_point in (73, 74):
+                    toriel_speed = 12
+                elif toriel_current_point in (75, 76, 77, 78, 79):
+                    toriel_speed = 10
+                elif toriel_current_point in (80, 81):
+                    toriel_speed = 1000
                 elif not handholding_active:
                     toriel_speed = 5
 
@@ -3451,6 +4431,26 @@ while running:
             elif toriel_state == "talking":
                 update_toriel_dialog(delta_time)
 
+            elif toriel_state == "ruffling":
+                can_move = False
+
+                # Анимация поглаживания на месте
+                toriel_animation_timer += delta_time
+                if toriel_animation_timer >= toriel_animation_speed:
+                    toriel_animation_timer = 0
+                    frames = current_toriel_sprites[toriel_direction]
+                    toriel_animation_frame = (toriel_animation_frame + 1) % len(frames)
+
+                # Через 5 секунд: обычный спрайт и сразу диалог 27
+                if pygame.time.get_ticks() - ruffle_start_time >= RUFFLE_DURATION:
+                    ruffle_toriel = False
+                    ruffle_done = True
+                    current_toriel_sprites = toriel_sprites
+                    toriel_animation_frame = 0
+                    toriel_animation_timer = 0
+                    toriel_current_point = 72
+                    start_toriel_dialog(toriel_path[72]["mes"])
+
             elif toriel_state == "teleporting":
                 can_move = True
                 next_target = toriel_path[toriel_current_point]
@@ -3463,9 +4463,15 @@ while running:
 
             if toriel_state == "waiting":
                 can_move = True
-                if toriel_current_point in [21, 22, 23, 36, 46, 48, 50, 51, 52, 53, 54, 55, 56]:
+                if toriel_current_point in [21, 22, 23, 36, 46, 48, 50, 51, 52, 53, 54, 55, 56, 65, 66, 67]:
                     toriel_animation_frame = 0
                     toriel_direction = "left"
+                elif toriel_current_point in [73, 74, 75, 76]:
+                    toriel_animation_frame = 0
+                    toriel_direction = "right"
+                elif toriel_current_point in [77, 78, 79, 80]:
+                    toriel_animation_frame = 0
+                    toriel_direction = "up"
                 else:
                     toriel_animation_frame = 0
                     toriel_direction = "down"
@@ -3496,6 +4502,16 @@ while running:
                 current_toriel_sprites = toriel_sprites
                 player_map_x, player_map_y = 9470, -6510
 
+            if toriel_current_point == 68 and not handholding_active:
+                handholding_active = True
+                player_map_x, player_map_y = -10000, -10000
+                current_toriel_sprites = toriel_handholding_sprites
+
+            if toriel_current_point == 69 and handholding_active:
+                handholding_active = False
+                current_toriel_sprites = toriel_sprites
+                player_map_x, player_map_y = 48080, -11035
+
             if toriel_visible and toriel_state != "hidden" or handholding_active:
                 toriel_screen_x = toriel_x - camera_offset_x
                 toriel_screen_y = toriel_y - camera_offset_y
@@ -3505,7 +4521,7 @@ while running:
                 screen.blit(current_sprite,
                             (toriel_screen_x - current_sprite.get_width() // 2,
                              toriel_screen_y - current_sprite.get_height() // 2))
-
+        
         # Draw dummy
         if score < 2:
             screen.blit(load_enemies("dummy_world"),
@@ -4174,6 +5190,28 @@ while running:
 
             draw_text(typing_text, 50, WHITE, 160, 560)
 
+        # Pie
+
+        if pie_visible and not check_item_exists(inventory, "Ирисковый пирог"):
+            screen.blit(pie_slice, (48160 - camera_offset_x, -12125 - camera_offset_y))
+
+        if (is_in_interaction_range((player_map_x, player_map_y), (48160, -12125), interaction_range)
+                and (keys[pygame.K_RETURN] or keys[pygame.K_z]) and not pie_taken and pie_visible):
+            pie_taken = True
+        if is_in_interaction_range((player_map_x, player_map_y), (48160, -12125), interaction_range) and pie_taken:
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            delta_time = clock.tick(60) / 1000.0
+            dialogue_completed = update_typing_text_with_delay(delta_time, ["* Вы нашли Ирисковый Пирог."])
+        
+            if dialogue_completed:
+                can_move = True
+                pie_visible = False
+                pie_taken = False
+                add_item_to_inventory(inventory, "Ирисковый пирог", "food", player_hp, 1)
+        
+            draw_text(typing_text, 50, WHITE, 160, 560)
 
         if player_map_x >= map_spawn_start_x and ruins_spawn_ticker is None and can_monster_attack and player_map_x < 45600:
             ruins_spawn_ticker = time.time()
@@ -4785,7 +5823,6 @@ while running:
         current_fire_image = fire_frames[fire_animation_data['frame']]
         screen.blit(current_fire_image, (-camera_offset_x + 44203, -camera_offset_y - 11315))
 
-
         # Columns ruins 19-23
         screen.blit(column_down, (-camera_offset_x + 42035, -camera_offset_y - 5990))
         screen.blit(column_down, (-camera_offset_x + 42605, -camera_offset_y - 6190))
@@ -4824,9 +5861,27 @@ while running:
             if -7170 < player_map_y < -6715:
                 player_map_x = min(44570, player_map_x)
 
-        if not handholding_active:
-            toriel_speed = 5
-            screen.blit(current_image, (player_x, player_y))
+        if not handholding_active and not ruffle_toriel:
+
+            player_world_x = player_x + camera_offset_x
+            player_world_y = player_y + camera_offset_y
+
+            if MIRROR_X_MIN <= player_world_x <= MIRROR_X_MAX:
+                mirror_image = player_animations[mirror_animation_data['direction']][mirror_animation_data['frame']]
+
+                h = mirror_image.get_height()
+
+                mirror_world_y = 2 * REFLECT_LINE_Y_WORLD - player_world_y - 2 * h
+
+                mirror_y = mirror_world_y - camera_offset_y
+                mirror_x = player_x
+
+                screen.blit(mirror_image, (mirror_x, mirror_y))
+
+            screen.blit(load_map("for_mirror"), (-camera_offset_x + 49645, -camera_offset_y - 11500))
+
+            player_image = player_animations[animation_data['direction']][animation_data['frame']]
+            screen.blit(player_image, (player_x, player_y))
         else:
             toriel_speed = 2
 
@@ -4949,10 +6004,10 @@ while running:
             draw_text(typing_text, 50, WHITE, 160, 560)
         
         if (is_in_interaction_range((player_map_x, player_map_y), (44230, -11335), interaction_range)
-                and (keys[pygame.K_RETURN] or keys[pygame.K_z]) and not info_state):
+                and (keys[pygame.K_RETURN] or keys[pygame.K_z]) and not info_state and toriel_current_point != 74):
                     info_state = True
         if (is_in_interaction_range((player_map_x, player_map_y), (44230, -11335), interaction_range)
-                and info_state):
+                and info_state and toriel_current_point != 74):
             can_move = False
             pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
             pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
@@ -4966,10 +6021,10 @@ while running:
             draw_text(typing_text, 50, WHITE, 160, 560)
 
         if (is_in_interaction_range((player_map_x, player_map_y), (44105, -11245), interaction_range)
-                and (keys[pygame.K_RETURN] or keys[pygame.K_z]) and not info_state):
+                and (keys[pygame.K_RETURN] or keys[pygame.K_z]) and not info_state and toriel_current_point != 74):
                     info_state = True
         if (is_in_interaction_range((player_map_x, player_map_y), (44105, -11245), interaction_range)
-                and info_state):
+                and info_state and toriel_current_point != 74):
             can_move = False
             pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
             pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
@@ -5037,7 +6092,7 @@ while running:
                 and (keys[pygame.K_RETURN] or keys[pygame.K_z]) and not info_state):
                     info_state = True
         if (is_in_interaction_range((player_map_x, player_map_y), (44105, -12315), interaction_range-30)
-                and info_state):
+                and info_state and toriel_current_point != 74):
             can_move = False
             pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
             pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
@@ -5047,6 +6102,25 @@ while running:
             if dialogue_completed:
                 can_move = True
                 info_state = False
+                                
+            draw_text(typing_text, 50, WHITE, 160, 560)
+
+        if (is_in_interaction_range((player_map_x, player_map_y), (44105, -12315), interaction_range-30)
+                and (keys[pygame.K_RETURN] or keys[pygame.K_z]) and not info_state and is_pie):
+                    info_state = True
+        if (is_in_interaction_range((player_map_x, player_map_y), (44105, -12315), interaction_range-30)
+                and info_state and toriel_current_point == 74 and is_pie):
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            delta_time = clock.tick(60) / 1000.0
+            dialogue_completed = update_typing_text_with_delay(delta_time, ["* Вы нaшли кусок\n  ириско-коричного пирога."])
+                                
+            if dialogue_completed:
+                can_move = True
+                info_state = False
+                add_item_to_inventory(inventory, "Ирисковый пирог", "food", player_hp, 1)
+                is_pie = False
                                 
             draw_text(typing_text, 50, WHITE, 160, 560)
 
@@ -5361,6 +6435,326 @@ while running:
                                 
             draw_text(typing_text, 50, WHITE, 160, 560)
         
+        # Interaction with Toriel in chair
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and (keys[pygame.K_RETURN] or keys[pygame.K_z]) and not info_state and toriel_current_point == 74 and first_chair_dialogue):
+                    info_state = True
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and info_state and toriel_current_point == 74 and first_chair_dialogue):
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            delta_time = clock.tick(60) / 1000.0
+            dialogue_completed = update_typing_text_with_delay(delta_time, toriel_chair_mes_1)
+                                
+            if dialogue_completed:
+                info_state = False
+                first_chair_choice = True
+                first_chair_dialogue = False
+                                
+            draw_text(typing_text, 50, WHITE, 160, 560)
+
+        if first_chair_choice:
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            draw_text("* Возможно, тeбe стоит вздремнyть.", 50, WHITE, 160, 560)
+            draw_text("Да", 50, WHITE, 500, 680)
+            draw_text("Нет", 50, WHITE, 840, 680)
+
+            if chair_choice_action == 1:
+                screen.blit(heart_image, (440, 695))
+                for event in pygame.event.get():
+                    if event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_d:
+                            chair_choice_action += 1
+                        elif event.key == pygame.K_RETURN:
+                            first_chair_choice = False
+                            second_chair_dialogue = True
+
+            if chair_choice_action == 2:
+                screen.blit(heart_image, (780, 695))
+                for event in pygame.event.get():
+                    if event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_a:
+                            chair_choice_action -= 1
+                        elif event.key == pygame.K_RETURN:
+                            first_chair_choice = False
+                            chair_choice_action = 1
+                            third_chair_dialogue = True
+
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and second_chair_dialogue and toriel_current_point == 74):
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            delta_time = clock.tick(60) / 1000.0
+            dialogue_completed = update_typing_text_with_delay(delta_time, toriel_chair_mes_2)
+                                
+            if dialogue_completed:
+                second_chair_dialogue = False
+                fourth_chair_dialogue = True
+                can_move = True
+                                
+            draw_text(typing_text, 50, WHITE, 160, 560)
+
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and third_chair_dialogue and toriel_current_point == 74):
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            delta_time = clock.tick(60) / 1000.0
+            dialogue_completed = update_typing_text_with_delay(delta_time, toriel_chair_mes_3)
+                                
+            if dialogue_completed:
+                third_chair_dialogue = False
+                fourth_chair_dialogue = True
+                can_move = True
+                                
+            draw_text(typing_text, 50, WHITE, 160, 560)
+
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and (keys[pygame.K_RETURN] or keys[pygame.K_z]) and not info_state and toriel_current_point == 74 and fourth_chair_dialogue):
+                    info_state = True
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and info_state and toriel_current_point == 74 and fourth_chair_dialogue):
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            delta_time = clock.tick(60) / 1000.0
+            dialogue_completed = update_typing_text_with_delay(delta_time, toriel_chair_mes_3_1)
+                                
+            if dialogue_completed:
+                info_state = False
+                second_chair_choice = True
+                fourth_chair_dialogue = False
+                                
+            draw_text(typing_text, 50, WHITE, 160, 560)
+
+        if second_chair_choice:
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            draw_text("* Что такое?", 50, WHITE, 160, 560)
+            draw_text("Ничего", 50, WHITE, 500, 680)
+            draw_text("Когда можно\nпойти домой?", 50, WHITE, 840, 620)
+
+            if chair_choice_action == 1:
+                screen.blit(heart_image, (440, 695))
+                for event in pygame.event.get():
+                    if event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_d:
+                            chair_choice_action += 1
+                        elif event.key == pygame.K_RETURN:
+                            second_chair_choice = False
+                            fifth_chair_dialogue = True
+
+            if chair_choice_action == 2:
+                screen.blit(heart_image, (780, 695))
+                for event in pygame.event.get():
+                    if event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_a:
+                            chair_choice_action -= 1
+                        elif event.key == pygame.K_RETURN:
+                            second_chair_choice = False
+                            chair_choice_action = 1
+                            sixth_chair_dialogue = True
+
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and fifth_chair_dialogue and toriel_current_point == 74):
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            delta_time = clock.tick(60) / 1000.0
+            dialogue_completed = update_typing_text_with_delay(delta_time, toriel_chair_mes_4)
+                                
+            if dialogue_completed:
+                fifth_chair_dialogue = False
+                seventh_chair_dialogue = True
+                can_move = True
+                                
+            draw_text(typing_text, 50, WHITE, 160, 560)
+
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and sixth_chair_dialogue and toriel_current_point == 74):
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            delta_time = clock.tick(60) / 1000.0
+            dialogue_completed = update_typing_text_with_delay(delta_time, toriel_chair_mes_4_1)
+                                
+            if dialogue_completed:
+                sixth_chair_dialogue = False
+                seventh_chair_dialogue = True
+                can_move = True
+                                
+            draw_text(typing_text, 50, WHITE, 160, 560)
+
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and (keys[pygame.K_RETURN] or keys[pygame.K_z]) and not info_state and toriel_current_point == 74 and seventh_chair_dialogue):
+                    info_state = True
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and info_state and toriel_current_point == 74 and seventh_chair_dialogue):
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            delta_time = clock.tick(60) / 1000.0
+            dialogue_completed = update_typing_text_with_delay(delta_time, toriel_chair_mes_5)
+                                
+            if dialogue_completed:
+                info_state = False
+                third_chair_choice = True
+                seventh_chair_dialogue = False
+                                
+            draw_text(typing_text, 50, WHITE, 160, 560)
+
+        if third_chair_choice:
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            draw_text("* Как насчет одного?", 50, WHITE, 160, 560)
+            draw_text("Конечно", 50, WHITE, 500, 680)
+            draw_text("Как выйти\nиз РУИН?", 50, WHITE, 840, 620)
+
+            if chair_choice_action == 1:
+                screen.blit(heart_image, (440, 695))
+                for event in pygame.event.get():
+                    if event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_d:
+                            chair_choice_action += 1
+                        elif event.key == pygame.K_RETURN:
+                            third_chair_choice = False
+                            eighth_chair_dialogue = True
+
+            if chair_choice_action == 2:
+                screen.blit(heart_image, (780, 695))
+                for event in pygame.event.get():
+                    if event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_a:
+                            chair_choice_action -= 1
+                        elif event.key == pygame.K_RETURN:
+                            third_chair_choice = False
+                            chair_choice_action = 1
+                            end_chair_dialogue = True
+
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and eighth_chair_dialogue and toriel_current_point == 74):
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            delta_time = clock.tick(60) / 1000.0
+            dialogue_completed = update_typing_text_with_delay(delta_time, toriel_chair_mes_6)
+                                
+            if dialogue_completed:
+                eighth_chair_dialogue = False
+                fourth_chair_choice = True
+                can_move = True
+                                
+            draw_text(typing_text, 50, WHITE, 160, 560)
+
+        if fourth_chair_choice:
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            draw_text("* Интересно?", 50, WHITE, 160, 560)
+            draw_text("Ага", 50, WHITE, 500, 680)
+            draw_text("Как выйти\nиз РУИН?", 50, WHITE, 840, 620)
+
+            if chair_choice_action == 1:
+                screen.blit(heart_image, (440, 695))
+                for event in pygame.event.get():
+                    if event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_d:
+                            chair_choice_action += 1
+                        elif event.key == pygame.K_RETURN:
+                            fourth_chair_choice = False
+                            ninth_chair_dialogue = True
+
+            if chair_choice_action == 2:
+                screen.blit(heart_image, (780, 695))
+                for event in pygame.event.get():
+                    if event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_a:
+                            chair_choice_action -= 1
+                        elif event.key == pygame.K_RETURN:
+                            fourth_chair_choice = False
+                            chair_choice_action = 1
+                            end_chair_dialogue = True
+
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and ninth_chair_dialogue and toriel_current_point == 74):
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            delta_time = clock.tick(60) / 1000.0
+            dialogue_completed = update_typing_text_with_delay(delta_time, toriel_chair_mes_7)
+                                
+            if dialogue_completed:
+                ninth_chair_dialogue = False
+                fifth_chair_choice = True
+                can_move = True
+                                
+            draw_text(typing_text, 50, WHITE, 160, 560)
+
+        if fifth_chair_choice:
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            draw_text("* Что такoe?", 50, WHITE, 160, 560)
+            draw_text("Ничего", 50, WHITE, 500, 680)
+            draw_text("Как выйти\nиз РУИН?", 50, WHITE, 840, 620)
+
+            if chair_choice_action == 1:
+                screen.blit(heart_image, (440, 695))
+                for event in pygame.event.get():
+                    if event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_d:
+                            chair_choice_action += 1
+                        elif event.key == pygame.K_RETURN:
+                            fifth_chair_choice = False
+                            tenth_chair_dialogue = True
+
+            if chair_choice_action == 2:
+                screen.blit(heart_image, (780, 695))
+                for event in pygame.event.get():
+                    if event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_a:
+                            chair_choice_action -= 1
+                        elif event.key == pygame.K_RETURN:
+                            fifth_chair_choice = False
+                            chair_choice_action = 1
+                            end_chair_dialogue = True
+
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and tenth_chair_dialogue and toriel_current_point == 74):
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            delta_time = clock.tick(60) / 1000.0
+            dialogue_completed = update_typing_text_with_delay(delta_time, toriel_chair_mes_8)
+                                
+            if dialogue_completed:
+                tenth_chair_dialogue = False
+                fifth_chair_choice = True
+                can_move = True
+                                
+            draw_text(typing_text, 50, WHITE, 160, 560)
+
+        if (is_in_interaction_range((player_map_x, player_map_y), (44180, -11290), interaction_range-30)
+                and end_chair_dialogue and toriel_current_point == 74):
+            can_move = False
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            delta_time = clock.tick(60) / 1000.0
+            dialogue_completed = update_typing_text_with_delay(delta_time, toriel_chair_mes_9)
+                                
+            if dialogue_completed:
+                end_chair_dialogue = False
+                toriel_end = True
+                can_move = True
+                                
+            draw_text(typing_text, 50, WHITE, 160, 560)
+
         # Ruins 19-23 (colorful tumblers)
         if ((is_in_interaction_range((player_map_x, player_map_y), (41915, -6050), interaction_range+20) or
              is_in_interaction_range((player_map_x, player_map_y), (42485, -6245), interaction_range+20) or
@@ -5580,18 +6974,121 @@ while running:
 
             draw_text(typing_text, 50, WHITE, 160, 560)
 
+        # Night
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+
+            if event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_RETURN, pygame.K_z):
+                    if is_in_interaction_range((player_map_x, player_map_y), (47895, -12255), interaction_range):
+                        is_night = not is_night
+
+        if is_night:
+            screen.blit(blanket, (blanket_map_x - camera_offset_x, blanket_map_y - camera_offset_y))
+
+        if (48240 <= player_map_x <= 48250) and (-12200 <= player_map_y <= -12150) and is_night and not is_aweking and not is_sleep:
+            is_sleep = True
+
+        if is_sleep:
+            can_move = False
+            if player_map_x < 48325:
+                player_map_x += 1
+            if player_map_y > -12210:
+                player_map_y -= 1
+
+            if player_map_x >= 48325 and player_map_y <= -12210:
+                animation_data['direction'] = 'down'
+                alpha_ratio = min(alpha_ratio + 2.5, 255)
+                black_screen.set_alpha(int(alpha_ratio))
+                screen.blit(black_screen, (0, 0))
+                if alpha_ratio >= 255:
+                    is_sleep = False
+                    is_aweking = True
+                    pie_visible = True
+
+        if is_aweking:
+            can_move = False
+            alpha_ratio = max(alpha_ratio - 2.5, 0)
+            black_screen.set_alpha(int(alpha_ratio))
+            screen.blit(black_screen, (0, 0))
+            if alpha_ratio <= 0:
+                animation_data['direction'] = 'left'
+                if player_map_x > 48235:
+                    player_map_x -= 1
+                if player_map_y < -12175:
+                    player_map_y += 1
+                if player_map_x <= 48235 and player_map_y >= -12175:
+                    is_aweking = False
+                    can_move = True
+
+        # Flowey End
+        if not flowey_end_end:
+            screen.blit(load_enemies("flowey_end_img"), (51750 - camera_offset_x, -16280 - camera_offset_y))
+
+        if player_map_y <= -16060 and not flowey_end_end:
+            can_move = False
+            fade_to_music("flowey", 1000)
+            pygame.draw.rect(screen, BLACK, (100, 530, 1300, 250), 0)
+            pygame.draw.rect(screen, WHITE, (100, 530, 1300, 250), 10)
+            screen.blit(load_enemies("kind_flowey"), (150, 580))
+            delta_time = clock.tick(60) / 1000.0
+            if ruins_genocide_counter == 22:
+                dialogue_completed = update_typing_text_with_delay(delta_time, end_flowey_genocide_mes)
+            elif 0 < ruins_genocide_counter < 22:
+                dialogue_completed = update_typing_text_with_delay(delta_time, end_flowey_mes_with_exp)
+            elif ruins_genocide_counter == 0:
+                dialogue_completed = update_typing_text_with_delay(delta_time, end_flowey_mes_without_exp)
+
+            if dialogue_completed:
+                flowey_end_end = True
+                start_laugh = time.time()
+                idx = 0
+                last_switch = start_laugh
+
+            draw_text(typing_text, 50, WHITE, 340, 560)
+
+        if flowey_end_end and not end_flowey_laugh:
+            can_move = False
+            fade_to_music("flowey_laugh", 1)
+            now = time.time()
+
+            if now - last_switch >= 1.0 / 20:
+                idx = (idx + 1) % len(flowey_end_names)
+                last_switch = now
+
+            screen.blit(load_enemies(flowey_end_names[idx]), (51753 - camera_offset_x, -16320 - camera_offset_y))
+
+            if now - start_laugh >= 5:
+                fade_to_music("ruins", 1000)
+                end_flowey_laugh = True
+
+        # The End
+        if player_map_x == 100000 and player_map_y == 100000:
+            can_move = False
+            now = time.time()
+
+            if now - end_time <= 10:
+                screen.blit(screen_undertale, (0, 0))
+            else:
+                screen.blit(screen_by_maxsolotlik, (0, 0))
+            
     # Teleporting action
     if is_teleporting:
-        if fade > 0:
-            fade -= 3
-        screen.fill((fade, fade, fade))
-        if time.time() - teleport_start_time >= teleport_delay:
-            player_map_x, player_map_y = player_tp_x, player_tp_y
-            fade = 255
+        player_map_x, player_map_y = player_tp_x, player_tp_y
+        alpha_ratio = min(alpha_ratio + 1.5, 255)
+        black_screen.set_alpha(int(alpha_ratio))
+        screen.blit(black_screen, (0, 0))
+        if alpha_ratio >= 255:
             is_teleporting = False
             standard = True
+            alpha_ratio = 0
             if player_tp_x == 3035 and player_tp_y == -1710:
                 fade_to_music("ruins", 1000)
+
+            if player_tp_x == 100000 and player_tp_y == 100000:
+                fade_to_music("silence", 1000)
+                end_time = time.time()
 
     # Save the game action
     if save:
@@ -5615,11 +7112,15 @@ while running:
                         elif event.key == pygame.K_RETURN or event.key == pygame.K_z:
                             previous_save = current_save
                             saved = True
+                            session_time = int(time.time() - session_start)
+                            total_playtime = playtime + session_time
                             save_game(player_map_x, player_map_y, score, mercy, current_track, current_lvl,
                                       current_save, money, player_counter, candies_taken, ruins_genocide_counter,
-                                      ruins_pacifist_counter, yellow_text, pink_text, current_armor, current_weapon)
+                                      ruins_pacifist_counter, yellow_text, pink_text, current_armor, current_weapon, total_playtime)
                             save_toriel_state()
                             save_inventory(inventory)
+                            playtime = total_playtime
+                            session_start = time.time()
 
             if save_action == 2:
                 screen.blit(heart_image, (780, 460))
@@ -5982,7 +7483,7 @@ while running:
 
                     draw_text(typing_text, 40, WHITE, 340, 700)
 
-    # Battle mode (flowey)
+    # Battle with Flowey
     if battle_with_flowey:
         # Быстрая обработка событий
         for event in pygame.event.get():
@@ -6201,7 +7702,7 @@ while running:
 
                     draw_text(typing_text, 26, BLACK, 940, 105)
 
-    # Menu mode (dummy)
+    # Battle with Dummy
     if dummy:
         # Быстрая обработка событий
         for event in pygame.event.get():
@@ -6558,6 +8059,7 @@ while running:
 
             draw_text(typing_text, 50, WHITE, 120, 475)
 
+    # Battle with first Froggit
     if froggit1:
         # Быстрая обработка событий
         for event in pygame.event.get():
@@ -6978,6 +8480,7 @@ while running:
 
                 draw_text(typing_text, 50, WHITE, 120, 475)
 
+    # Battle with noone
     if but_noone_comes:
         # Быстрая обработка событий
         for event in pygame.event.get():
@@ -7009,6 +8512,7 @@ while running:
 
         draw_text(typing_text, 50, WHITE, 120, 475)
 
+    # Battle with Froggit
     if froggit:
         # Быстрая обработка событий
         for event in pygame.event.get():
@@ -7887,6 +9391,7 @@ while running:
                 standard = True
                 soul_run_start_pos_x = 100
 
+    # Battle with Whimsum
     if whimsun:
         # Быстрая обработка событий
         for event in pygame.event.get():
@@ -8745,6 +10250,7 @@ while running:
                 standard = True
                 soul_run_start_pos_x = 100
 
+    # Battle with Moldsmal
     if moldsmal:
         # Быстрая обработка событий
         for event in pygame.event.get():
@@ -10134,6 +11640,7 @@ while running:
                 standard = True
                 soul_run_start_pos_x = 100
 
+    # Battle with Napstablook
     if napstablook:
         # Быстрая обработка событий
         for event in pygame.event.get():
@@ -11424,6 +12931,7 @@ while running:
 
             draw_text(typing_text, 50, WHITE, 120, 475)
 
+    # Battle with Vegetoid
     if vegetoid:
         # Быстрая обработка событий
         for event in pygame.event.get():
@@ -12808,6 +14316,309 @@ while running:
                 ruins_pacifist_counter += 1
 
             draw_text(typing_text, 50, WHITE, 120, 475)
+
+    # Battle with Toriel
+    if toriel_boss:
+        events = pygame.event.get()
+        delta = clock.tick(60) / 1000.0
+        for event in events:
+            if event.type == pygame.QUIT:
+                running = False
+        pressed = [e.key for e in events if e.type == pygame.KEYDOWN]
+        key = pressed[0] if pressed else None
+        confirm = key in (pygame.K_RETURN, pygame.K_z)
+        back = key == pygame.K_BACKSPACE
+
+        if tb.state != tb.prev_state:
+            typing_text = ""
+            tb.prev_state = tb.state
+
+        fade_to_music("anticipation", 1000)
+        screen.fill(BLACK)
+
+        if tb.state in ("intro", "attack"):
+            pygame.draw.rect(screen, WHITE, tb.box, 8)
+        else:
+            pygame.draw.rect(screen, WHITE, (60, 450, 1440, 255), 10)
+        for r in TB_DECOR_RECTS:
+            pygame.draw.rect(screen, DARK_GREEN, r, 2)
+
+        draw_text(name, 35, WHITE, 50, 710)
+        draw_text(f"lvl {current_lvl}", 35, WHITE, 330, 710)
+        draw_text("HP", 35, WHITE, 600, 710)
+        draw_life_bar(screen, 660, 715, 50, 30, current_hp, player_hp)
+        draw_text(f"{current_hp:02d} / {player_hp}", 35, WHITE, 735, 710)
+
+        screen.blit(load_enemies("toriel_boss"), TORIEL_POS)
+        draw_battle_buttons(tb.action if tb.state == "menu" else 0)
+
+        if tb.state == "menu":
+            draw_text(tb.menu_text, 50, WHITE, 120, 475)
+            if key == pygame.K_d:
+                tb.action = min(tb.action + 1, 4)
+            elif key == pygame.K_a:
+                tb.action = max(tb.action - 1, 1)
+            elif confirm:
+                tb.state = {1: "fight", 2: "act_target", 3: "items", 4: "mercy_menu"}[tb.action]
+                if tb.state == "fight":
+                    active_scale = True
+                    blinking = False
+                    indicator_pos = bar_start
+                elif tb.state == "items":
+                    tb.item_idx = 0
+                elif tb.state == "mercy_menu":
+                    tb.mercy_sel = 0
+
+        elif tb.state == "fight":
+            screen.blit(battle_scale, (70, 460))
+            if active_scale:
+                indicator_pos += indicator_speed * delta
+                if confirm:
+                    kill.play()
+                    active_scale = False
+                    blinking = True
+                    blink_start_time = time.time()
+                    if ruins_genocide_counter == TB_GENOCIDE_VALUE:   
+                        tb.dmg, tb.death_route = 999999, "genocide"
+                    elif tb.mercy_count >= TB_STOP_ATTACK_AT:        
+                        tb.dmg, tb.death_route = 999999, "betrayal"
+                    else:
+                        tb.death_route = "kill"
+                        if toriel_boss_hp <= max_toriel_boss_hp * TB_FINISH_RATIO:
+                            tb.dmg = int(toriel_boss_hp)
+                        else:
+                            if indicator_pos < 750:
+                                b = 2.0 * (indicator_pos - bar_start) / (750 - bar_start)
+                            elif indicator_pos > 800:
+                                b = 2.0 * (bar_end - indicator_pos) / (bar_end - 800)
+                            else:
+                                b = 2.2
+                            tb.dmg = calculate_damage(current_weapon, player_atk, toriel_boss_def, b)
+                    toriel_boss_hp = max(0, toriel_boss_hp - tb.dmg)
+                elif indicator_pos >= bar_end:
+                    tb.spare_attempt()    
+                else:
+                    pygame.draw.rect(screen, WHITE, (
+                        indicator_pos - indicator_width // 2, bar_y - indicator_height // 2,
+                        indicator_width, indicator_height))
+            elif blinking:
+                elapsed = time.time() - blink_start_time
+                if elapsed >= blink_duration:
+                    blinking = False
+                else:
+                    blink_state = int(elapsed * 10) % 2 == 0
+                    draw_text(f"{tb.dmg}", 90, RED, 790 - 25 * len(str(tb.dmg)), 60)
+                    draw_life_bar(screen, 720, 160, 140, 20, toriel_boss_hp, max_toriel_boss_hp)
+                    if blink_state:
+                        pygame.draw.rect(screen, WHITE, (
+                            indicator_pos - indicator_width // 2, bar_y - indicator_height // 2,
+                            indicator_width, indicator_height))
+                    else:
+                        screen.blit(damage_sprite, (770, 200))
+            else:
+                if toriel_boss_hp <= 0:
+                    exp += TB_EXP_REWARD
+                    money += TB_GOLD_REWARD
+                    current_lvl = calculate_lvl(exp)
+                    player_hp, player_atk, player_def = calculate_stats(current_lvl)
+                    tb.state = "victory"
+                else:
+                    tb.begin_enemy_turn(None)
+
+        elif tb.state == "act_target":
+            draw_text("* Ториэль", 50, WHITE, 160, 475)
+            screen.blit(heart_image, (100, 490))
+            if confirm:
+                tb.state = "act_menu"
+            elif back:
+                tb.state = "menu"
+
+        elif tb.state == "act_menu":
+            for i, (label, tx, ty, hx, hy) in enumerate(TB_ACT_ITEMS, start=1):
+                draw_text(label, 50, WHITE, tx, ty)
+                if i == tb.act_idx:
+                    screen.blit(heart_image, (hx, hy))
+            if key == pygame.K_d:
+                tb.act_idx = min(tb.act_idx + 1, 2)
+            elif key == pygame.K_a:
+                tb.act_idx = max(tb.act_idx - 1, 1)
+            elif confirm:
+                tb.act_kind = TB_ACT_KINDS[tb.act_idx]
+                tb.state = "act_text"
+            elif back:
+                tb.state = "act_target"
+
+        elif tb.state == "act_text":
+            if tb.act_kind == "check":
+                msg = TB_CHECK_TEXT
+            elif ruins_genocide_counter == TB_GENOCIDE_VALUE:
+                msg = TB_TALK_GENOCIDE
+            else:
+                msg = TB_TALK_LINES[min(tb.talk_count, len(TB_TALK_LINES) - 1)]
+            dialogue_completed = update_typing_text_with_delay(delta, [msg])
+            draw_text(typing_text, 50, WHITE, 120, 475)
+            if dialogue_completed:
+                if tb.act_kind == "talk":
+                    tb.talk_count += 1
+                tb.begin_enemy_turn(None)
+
+        elif tb.state == "items":
+            inv = inventory
+            page = tb.item_idx // 4
+            for i in range(page * 4, min(page * 4 + 4, len(inv))):
+                col, row = (i % 4) // 2, (i % 4) % 2
+                draw_text(f"{inv[i]['name']}", 50, WHITE, 160 + 620 * col, 475 + 60 * row)
+            draw_text(f"СТРАНИЦА {page + 1}", 50, WHITE, 1050, 620)
+            if back:
+                tb.state = "menu"
+            elif inv:
+                idx = tb.item_idx
+                col, row = (idx % 4) // 2, (idx % 4) % 2
+                screen.blit(heart_image, (100 + 620 * col, 490 + 60 * row))
+                if key == pygame.K_s and row == 0 and idx + 1 < len(inv):
+                    tb.item_idx += 1
+                elif key == pygame.K_w and row == 1:
+                    tb.item_idx -= 1
+                elif key == pygame.K_d:
+                    if col == 0 and idx + 2 < len(inv):
+                        tb.item_idx += 2
+                    elif col == 1 and (page + 1) * 4 + row < len(inv):
+                        tb.item_idx = (page + 1) * 4 + row
+                elif key == pygame.K_a:
+                    if col == 1:
+                        tb.item_idx -= 2
+                    elif page > 0:
+                        tb.item_idx = (page - 1) * 4 + 2 + row
+                elif confirm:
+                    tb.item = inv[idx]
+                    tb.state = "item_used"
+
+        elif tb.state == "item_used":
+            it = tb.item
+            msg = [f"{it['name']} была съедена."] if it["type"] == "food" else [f"{it['name']} было экипировано."]
+            dialogue_completed = update_typing_text_with_delay(delta, msg)
+            draw_text(typing_text, 50, WHITE, 120, 475)
+            if dialogue_completed:
+                if it["type"] == "food":
+                    current_hp = min(player_hp, current_hp + it["value"])
+                elif it["type"] == "weapon":
+                    current_weapon = it["value"]
+                else:
+                    current_armor = it["value"]
+                remove_item_from_inventory(inventory, it["name"], 1)
+                tb.item_idx = 0
+                tb.begin_enemy_turn(None)
+
+        elif tb.state == "mercy_menu":
+            options = ["* Пощадить"] + (["* Сбежать"] if tb.mercy_count < TB_STOP_ATTACK_AT else [])
+            for i, label in enumerate(options):
+                draw_text(label, 50, WHITE, 160, 475 + 60 * i)
+            screen.blit(heart_image, (100, 490 + 60 * tb.mercy_sel))
+            if key == pygame.K_s:
+                tb.mercy_sel = min(tb.mercy_sel + 1, len(options) - 1)
+            elif key == pygame.K_w:
+                tb.mercy_sel = max(tb.mercy_sel - 1, 0)
+            elif confirm:
+                if tb.mercy_sel == 0:
+                    tb.spare_attempt()
+                else:
+                    blink_start_time = time.time()
+                    tb.state = "run_away"
+            elif back:
+                tb.state = "menu"
+
+        elif tb.state == "run_away":
+            draw_text("* Удалось сбежать...", 50, WHITE, 160, 475)
+            blink_state = int((time.time() - blink_start_time) * 4) % 2 == 0
+            screen.blit(soul_run_1 if blink_state else soul_run_2, (soul_run_start_pos_x, soul_run_start_pos_y))
+            if soul_run_start_pos_x > -50:
+                soul_run_start_pos_x -= 1
+            else:
+                toriel_boss = False
+                toriel_boss_fled = True      
+                fade_to_music("ruins", 1000)
+                standard = True
+                player_map_y += 200
+                toriel_current_point -= 2
+                soul_run_start_pos_x = 100
+
+        elif tb.state == "mercy_done":    
+            screen.blit(dialogue_cloud_toriel, (900, 80))
+            dialogue_completed = update_typing_text_with_delay(delta, TB_MERCY_END)
+            draw_text(typing_text, 26, BLACK, 970, 95)
+            if dialogue_completed:
+                toriel_boss = False
+                standard = True
+                toriel_boss_dead = True
+                fade_to_music("ruins", 1000)
+                ruins_pacifist_counter += 1
+                toriel_current_point += 1
+
+        elif tb.state == "intro":
+            if tb.cloud:
+                screen.blit(dialogue_cloud_toriel, (900, 80))
+                done = update_typing_text_without_delay(delta, tb.cloud)
+                draw_text(typing_text, 26, BLACK, 970, 95)
+            else:
+                done = True
+            screen.blit(heart_image, heart_pos)
+            if done:
+                tb.start_attack(current_hp)
+
+        elif tb.state == "attack":
+            hw, hh = heart_image.get_size()
+            keys = pygame.key.get_pressed()
+            if keys[pygame.K_a]:
+                heart_pos[0] -= heart_speed
+            if keys[pygame.K_d]:
+                heart_pos[0] += heart_speed
+            if keys[pygame.K_w]:
+                heart_pos[1] -= heart_speed
+            if keys[pygame.K_s]:
+                heart_pos[1] += heart_speed
+            heart_pos[0] = tb_clamp(heart_pos[0], tb.box.left + 10, tb.box.right - 10 - hw)
+            heart_pos[1] = tb_clamp(heart_pos[1], tb.box.top + 10, tb.box.bottom - 10 - hh)
+
+            heart_rect = pygame.Rect(heart_pos[0] + 8, heart_pos[1] + 8, hw - 16, hh - 16)
+            tb.invuln = max(0.0, tb.invuln - delta)
+            tb.attack.update(delta, heart_rect)
+
+            dmg = tb.attack.damage_at(heart_rect)
+            if dmg and tb.invuln <= 0:
+                current_hp = max(0, current_hp - dmg)
+                tb.invuln = 1.0
+
+            screen.set_clip(pygame.Rect(tb.box.left, tb.box.top - TB_SPAWN_LEAD - 20,
+                                        tb.box.width, tb.box.height + TB_SPAWN_LEAD + 20))
+            tb.attack.draw(screen)
+            screen.set_clip(None)
+
+            if tb.invuln <= 0 or int(tb.invuln * 12) % 2 == 0:
+                screen.blit(heart_image, heart_pos)
+
+            if tb.attack.finished and current_hp > 0:
+                tb.end_attack()
+
+        elif tb.state == "victory":
+            screen.blit(dialogue_cloud_toriel, (900, 80))
+            dialogue_completed = update_typing_text_with_delay(delta, TB_DEATH_LINES[tb.death_route])
+            draw_text(typing_text, 26, BLACK, 970, 95)
+            if dialogue_completed:
+                fade_to_music("ruins", 1000)
+                score += 1
+                player_counter += 1
+                toriel_boss_dead = True
+                toriel_boss = False
+                standard = True
+                active_scale = True
+                indicator_pos = bar_start
+                toriel_current_point += 1
+
+        if toriel_boss and current_hp <= 0:
+            fade_to_music("ruins", 1000)
+            toriel_boss = False
+            standard = True
+            tb.reset()
 
     pygame.display.flip()
     clock.tick(FPS)
